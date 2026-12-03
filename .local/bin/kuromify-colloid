@@ -5,6 +5,12 @@ tuned for the light Kuromi Soft theme).
 
   kuromify-colloid                 copy Colloid-Purple-Light -> Kuromi-Colloid and recolour it
   kuromify-colloid SOURCE NAME     recolour any installed icon theme into a new theme NAME
+  kuromify-colloid --dark          build Kuromi-Colloid-Dark for the plum dark mode
+  kuromify-colloid --dark SOURCE NAME
+
+--dark first swaps Colloid's dark-grey small glyphs (#363636) for light grey (#dedede) in the
+16/22/24/32 px and symbolic folders -- the same swap Colloid's own installer makes for its
+Dark variant -- then recolours with the lighter DARK_* range, so nothing sinks into dark plum.
 
 Needs the Colloid theme first (once):
   git clone https://github.com/vinceliuice/Colloid-icon-theme && Colloid-icon-theme/install.sh -t purple
@@ -27,6 +33,9 @@ HUE = 280          # 270 = bluer purple, 280 = Kuromi purple, 295 = pinker
 SATURATION = 0.45  # 0 = grey, 1 = neon
 DARKEST = 0.12     # lightness for the darkest bits (0-1)
 LIGHTEST = 0.72    # lightness for the lightest bits (0-1); lower = darker icons
+# --dark (Kuromi-Colloid-Dark, for the ink-plum dark mode): a lighter range
+DARK_DARKEST = 0.30
+DARK_LIGHTEST = 0.84
 # ---------------------------------------------------------------------------
 
 ICONS = Path.home() / ".local/share/icons"
@@ -79,10 +88,22 @@ def find_theme(name):
     return None
 
 
+DARK_GLYPH_DIRS = [f"{c}/{s}" for c in ("actions", "devices", "places", "status", "apps",
+                                        "categories", "emblems", "mimetypes")
+                   for s in ("16", "22", "24", "32", "symbolic")]
+
+
 def main():
-    src_name, new_name = (sys.argv[1], sys.argv[2]) if len(sys.argv) == 3 else ("Colloid-Purple-Light", "Kuromi-Colloid")
-    if len(sys.argv) not in (1, 3):
+    global DARKEST, LIGHTEST
+    args = sys.argv[1:]
+    dark = "--dark" in args
+    args = [a for a in args if a != "--dark"]
+    if len(args) not in (0, 2):
         sys.exit(__doc__)
+    default_name = "Kuromi-Colloid-Dark" if dark else "Kuromi-Colloid"
+    src_name, new_name = (args[0], args[1]) if args else ("Colloid-Purple-Light", default_name)
+    if dark:
+        DARKEST, LIGHTEST = DARK_DARKEST, DARK_LIGHTEST
     src = find_theme(src_name)
     if not src:
         sys.exit(f"Icon theme '{src_name}' isn't installed. See: kuromify-colloid --help")
@@ -103,6 +124,9 @@ def main():
                 continue
             with open(p, encoding="utf-8", errors="surrogateescape") as fh:
                 t = fh.read()
+            if dark and any(f"/{d}/" in p + "/" or p.startswith(str(dst / d) + "/")
+                            for d in DARK_GLYPH_DIRS):
+                t = re.sub(r"#363636\b", "#dedede", t, flags=re.I)
             o = recolour(t)
             n += 1
             if o != t:
@@ -113,16 +137,17 @@ def main():
 
     index = dst / "index.theme"
     text = re.sub(r"(?m)^Name=.*$", f"Name={new_name}", index.read_text())
-    text = re.sub(r"(?m)^Comment=.*$", f"Comment={src_name} recoloured to one Kuromi purple", text)
+    text = re.sub(r"(?m)^Comment=.*$", f"Comment={src_name} recoloured to one Kuromi purple"
+                  + (" (dark variant)" if dark else ""), text)
     index.write_text(text)
 
     (dst / "icon-theme.cache").unlink(missing_ok=True)
     subprocess.run(["gtk-update-icon-cache", "-f", "-q", str(dst)], check=False)
-    print(f"Done. Pick '{new_name}' in Appearance > Icons, or run: kuromi-mode soft")
+    print(f"Done. Pick '{new_name}' in Appearance > Icons, or run: kuromi-mode {'dark' if dark else 'soft'}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help"):
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
         print(__doc__)
     else:
         main()
