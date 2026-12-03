@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Theme Maker
+Comment=Design XFCE themes from a palette, with a live preview
+Exec=/home/k9unit/.local/bin/theme-maker
+Icon=preferences-desktop-theme
+Categories=Settings;DesktopSettings;XFCE;
+Terminal=false

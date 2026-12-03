@@ -1,0 +1,3 @@
+#!/bin/sh
+# Theme Maker: see ~/.local/share/theme-maker/theme_maker.py
+exec python3 "$HOME/.local/share/theme-maker/theme_maker.py" "$@"
