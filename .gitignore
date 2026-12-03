@@ -91,6 +91,15 @@
 !.local/bin/kuromify-colloid
 !.local/bin/kuromi-wallpaper
 !.local/bin/dao-chargen
+!.local/bin/theme-maker
+# Theme Maker app (code + launcher entry only)
+!.local/share/
+.local/share/*
+!.local/share/theme-maker/
+!.local/share/theme-maker/*.py
+!.local/share/applications/
+.local/share/applications/*
+!.local/share/applications/theme-maker.desktop
 
 # personal files: never commit
 Pictures/
