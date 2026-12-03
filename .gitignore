@@ -100,6 +100,10 @@
 !.local/share/applications/
 .local/share/applications/*
 !.local/share/applications/theme-maker.desktop
+# xfdesktop shim source (build the .so from it, see the comment at the top)
+!.local/lib/
+.local/lib/*
+!.local/lib/xfdesktop-no-accountsservice.c
 
 # personal files: never commit
 Pictures/
