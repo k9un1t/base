@@ -1,0 +1,32 @@
+/* Kuromi accent (selections, Whisker Menu highlight). Imported by gtk.css in both Kuromi modes;
+   Theme Maker removes the import while one of its themes is on. */
+/* Kuromi purple selections */
+@define-color kuromi_purple #7b3fa0;
+
+row:selected,
+treeview.view:selected,
+.view:selected,
+iconview:selected,
+list row:selected,
+flowboxchild:selected,
+menuitem:hover,
+menu menuitem:hover {
+  background-color: @kuromi_purple;
+  color: #ffffff;
+}
+
+*:selected,
+selection {
+  background-color: @kuromi_purple;
+  color: #ffffff;
+}
+
+/* Whisker menu: Kuromi purple instead of grey */
+#whiskermenu-window button:checked,
+#whiskermenu-window button:hover,
+#whiskermenu-window treeview:selected {
+  background-color: @kuromi_purple;
+  color: #ffffff;
+}
+
+/* The lilac Whisker Menu (background, border, square corners) is Soft-only: see kuromi-soft.css */
