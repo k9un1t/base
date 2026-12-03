@@ -19,6 +19,26 @@ IMPORT="@import url(\"file://$SOFTCSS\");"
 # GTK4 / libadwaita apps (Loupe...) ignore GTK3 themes: they follow color-scheme + gtk-4.0/gtk.css
 GTK4CSS="$CONF/gtk-4.0/gtk.css"
 GTK4IMPORT="@import url(\"file://$CONF/gtk-4.0/kuromi-soft.css\");"
+# Kuromi purple selections (both modes). Theme Maker switches this import off while its theme is on.
+ACCENTCSS="$GTKDIR/kuromi-accent.css"
+ACCENT_IMPORT="@import url(\"file://$ACCENTCSS\");"
+
+# Take the desktop back from Theme Maker (~/.local/bin/theme-maker), if one of its themes is on.
+take_back_from_theme_maker() {
+    [ -f "$GTKCSS" ] && sed -i '/theme-maker/d' "$GTKCSS"
+    [ -f "$GTK4CSS" ] && sed -i '/theme-maker/d' "$GTK4CSS"
+    rm -f "$CONF/theme-maker/active"
+    if [ -f "$ACCENTCSS" ] && ! grep -qF "kuromi-accent.css" "$GTKCSS" 2>/dev/null; then
+        touch "$GTKCSS"
+        # @import lines must come before any rules: put it after the last existing @import
+        last=$(grep -n '^@import' "$GTKCSS" | tail -1 | cut -d: -f1)
+        if [ -n "$last" ]; then sed -i "${last}a $ACCENT_IMPORT" "$GTKCSS"
+        elif [ -s "$GTKCSS" ]; then sed -i "1i $ACCENT_IMPORT" "$GTKCSS"
+        else echo "$ACCENT_IMPORT" > "$GTKCSS"; fi
+    fi
+    # notifications use the Kuromi-Soft bubble in both modes
+    [ -d "$HOME/.themes/Kuromi-Soft/xfce-notify-4.0" ] && put xfce4-notifyd /theme string Kuromi-Soft
+}
 color_scheme() {   # color_scheme -> prints it; color_scheme VALUE -> sets it
     if [ -z "${1:-}" ]; then gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null | tr -d "'"
     else gsettings set org.gnome.desktop.interface color-scheme "$1" 2>/dev/null; fi
@@ -91,6 +111,137 @@ else
 fi
 # <<< kuromi-mode prompt <<<
 EOF
+}
+
+write_soft_theme() {   # write_soft_theme BASE: ~/.themes/Kuromi-Soft = BASE (Orchis light) + Soft colours
+    local base_dir="" d out="$HOME/.themes/Kuromi-Soft"
+    for d in "$HOME/.themes" "$HOME/.local/share/themes" /usr/share/themes; do
+        [ -d "$d/$1/gtk-3.0" ] && { base_dir="$d/$1"; break; }
+    done
+    [ -n "$base_dir" ] || return 1
+    mkdir -p "$out/gtk-3.0"
+    cat > "$out/gtk-3.0/gtk.css" << EOF
+/* Kuromi Soft GTK theme, written by kuromi-mode: $1 + your Soft colours.
+   Edit the colours in $SOFTCSS, not here. */
+@import url("file://$base_dir/gtk-3.0/gtk.css");
+@import url("file://$SOFTCSS");
+EOF
+    [ -e "$out/gtk-2.0" ] || ln -s "$base_dir/gtk-2.0" "$out/gtk-2.0"
+    [ -f "$out/index.theme" ] || printf '%s\n' "[Desktop Entry]" "Type=X-GNOME-Metatheme" \
+        "Name=Kuromi-Soft" "Comment=Orchis light with Kuromi Soft colours" "" \
+        "[X-GNOME-Metatheme]" "GtkTheme=Kuromi-Soft" > "$out/index.theme"
+}
+
+# ---- Kuromi Dark: "Ink plum" (chosen 2026-11-28). Same layout as Soft: colours in a CSS file,
+# shipped as a real GTK theme (~/.themes/Kuromi-Dark = Orchis-Purple-Dark + kuromi-dark.css)
+DARKCSS="$GTKDIR/kuromi-dark.css"
+GTK4DARK="$CONF/gtk-4.0/kuromi-dark.css"
+GTK4DARKIMPORT="@import url(\"file://$GTK4DARK\");"
+write_dark_css() {   # only if missing, so your edits are kept
+    [ -f "$DARKCSS" ] || cat > "$DARKCSS" << 'EOF'
+/* Kuromi Dark, "Ink plum": deep plum dark mode. Tweak these colours freely,
+   then run `kuromi-mode dark` so open apps reload. */
+@define-color dark_bg     #1c1422;  /* window backgrounds */
+@define-color dark_view   #221829;  /* lists, text areas, menus */
+@define-color dark_header #2a1e33;  /* title bars, toolbars */
+@define-color dark_fg     #e5d3ee;  /* text */
+@define-color dark_muted  #b39cc6;  /* dim labels */
+@define-color dark_link   #c2a6f2;  /* links: light lilac */
+@define-color dark_border #a64dbf;  /* lilac borders */
+
+@define-color theme_bg_color @dark_bg;
+@define-color theme_base_color @dark_view;
+@define-color theme_fg_color @dark_fg;
+@define-color theme_text_color @dark_fg;
+@define-color link_color @dark_link;
+
+window.background, .background, dialog { background-color: @dark_bg; }
+
+.view, iconview, treeview.view, textview text, list, list row, .sidebar,
+placessidebar, placessidebar list, scrolledwindow viewport, notebook > stack,
+entry, spinbutton, menu, .menu, .context-menu, popover, popover.background,
+tooltip.background { background-color: @dark_view; }
+
+headerbar, .titlebar, menubar, toolbar, notebook > header { background-color: @dark_header; }
+
+label, .view, textview text, entry, menuitem, treeview.view { color: @dark_fg; }
+*:link, link, button.link { color: @dark_link; }
+.dim-label, label.dim-label { color: @dark_muted; opacity: 1; }
+
+*:selected, row:selected label, treeview.view:selected,
+button.suggested-action label, button.destructive-action label { color: #ffffff; }
+
+/* Whisker menu: ink plum with a lilac edge */
+window#whiskermenu-window { background-color: @dark_bg; }
+window#whiskermenu-window > frame > border {
+  background-color: @dark_bg;
+  border: 2px solid @dark_border;
+  border-radius: 0;
+  margin: 0;
+}
+window#whiskermenu-window scrolledwindow.frame,
+window#whiskermenu-window scrolledwindow.frame treeview.view,
+window#whiskermenu-window scrolledwindow.frame viewport,
+window#whiskermenu-window box.categories,
+window#whiskermenu-window .view,
+window#whiskermenu-window list,
+window#whiskermenu-window list row { background-color: transparent; border: none; }
+window#whiskermenu-window entry.search,
+window#whiskermenu-window entry.search:focus { background-color: @dark_view; }
+EOF
+    [ -f "$GTK4DARK" ] || { mkdir -p "$CONF/gtk-4.0"; cat > "$GTK4DARK" << 'EOF'
+/* Kuromi Dark ("Ink plum") for GTK4 / libadwaita apps. Same palette as gtk-3.0/kuromi-dark.css. */
+:root {
+  --window-bg-color: #1c1422; --window-fg-color: #e5d3ee;
+  --view-bg-color: #221829; --view-fg-color: #e5d3ee;
+  --headerbar-bg-color: #2a1e33; --headerbar-fg-color: #e5d3ee; --headerbar-backdrop-color: #1c1422;
+  --sidebar-bg-color: #2a1e33; --sidebar-fg-color: #e5d3ee; --sidebar-backdrop-color: #1c1422;
+  --card-bg-color: #221829; --card-fg-color: #e5d3ee;
+  --popover-bg-color: #221829; --popover-fg-color: #e5d3ee;
+  --dialog-bg-color: #1c1422; --dialog-fg-color: #e5d3ee;
+  --accent-bg-color: #7b3fa0; --accent-fg-color: #ffffff; --accent-color: #c2a6f2;
+}
+@define-color window_bg_color #1c1422;
+@define-color window_fg_color #e5d3ee;
+@define-color view_bg_color #221829;
+@define-color view_fg_color #e5d3ee;
+@define-color headerbar_bg_color #2a1e33;
+@define-color headerbar_fg_color #e5d3ee;
+@define-color headerbar_backdrop_color #1c1422;
+@define-color card_bg_color #221829;
+@define-color popover_bg_color #221829;
+@define-color dialog_bg_color #1c1422;
+@define-color accent_bg_color #7b3fa0;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #c2a6f2;
+EOF
+    }
+}
+
+write_dark_theme() {   # ~/.themes/Kuromi-Dark: Orchis-Purple-Dark + kuromi-dark.css, plum window frames
+    local base_dir="" d out="$HOME/.themes/Kuromi-Dark"
+    for d in "$HOME/.themes" "$HOME/.local/share/themes" /usr/share/themes; do
+        [ -d "$d/Orchis-Purple-Dark/gtk-3.0" ] && { base_dir="$d/Orchis-Purple-Dark"; break; }
+    done
+    [ -n "$base_dir" ] || return 1
+    mkdir -p "$out/gtk-3.0"
+    cat > "$out/gtk-3.0/gtk.css" << EOF
+/* Kuromi Dark GTK theme, written by kuromi-mode: Orchis-Purple-Dark + your dark colours.
+   Edit the colours in $DARKCSS, not here. */
+@import url("file://$base_dir/gtk-3.0/gtk.css");
+@import url("file://$DARKCSS");
+EOF
+    [ -e "$out/gtk-2.0" ] || ln -s "$base_dir/gtk-2.0" "$out/gtk-2.0"
+    [ -f "$out/index.theme" ] || printf '%s\n' "[Desktop Entry]" "Type=X-GNOME-Metatheme" \
+        "Name=Kuromi-Dark" "Comment=Orchis dark with Kuromi ink plum colours" "" \
+        "[X-GNOME-Metatheme]" "GtkTheme=Kuromi-Dark" > "$out/index.theme"
+    # window frames: Orchis dark recoloured (active = title bar plum, inactive = background)
+    if [ ! -f "$out/xfwm4/themerc" ] && [ -d "$base_dir/xfwm4" ]; then
+        cp -r "$base_dir/xfwm4" "$out/xfwm4"
+        sed -i 's/c #2C2C2C s active_color_2"/c #2a1e33"/; s/c gray20 s inactive_color_1"/c #1c1422"/' "$out"/xfwm4/*.xpm
+        sed -i 's/fill:#fff\b/fill:#e5d3ee/g' "$out"/xfwm4/*.svg
+        sed -i 's/^active_text_color=.*/active_text_color=#e5d3ee/; s/^inactive_text_color=.*/inactive_text_color=#b39cc6/' "$out/xfwm4/themerc"
+    fi
 }
 
 write_soft_css() {
@@ -171,32 +322,75 @@ XfdesktopIconView.view {
 EOF
 }
 
+refresh_gtk4_apps() {
+    # GTK4 / libadwaita apps (Loupe...) read their colours only when they start, and some keep a
+    # hidden background copy (--gapplication-service) alive after you close the window. Quit those
+    # hidden copies (they restart on demand); name apps with open windows so they can be reopened.
+    local p pid name open=""
+    for p in /proc/[0-9]*; do
+        pid=${p#/proc/}
+        [ -O "$p" ] && [ "$pid" != "$$" ] || continue
+        grep -q 'libgtk-4' "$p/maps" 2>/dev/null || continue
+        name=$(cat "$p/comm" 2>/dev/null)
+        if xdotool search --onlyvisible --pid "$pid" >/dev/null 2>&1; then
+            open="$open $name"
+        elif tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q -- '--gapplication-service'; then
+            kill "$pid" 2>/dev/null
+        fi
+    done
+    [ -n "$open" ] && echo "Reopen to see the new colours:$open"
+    return 0
+}
+
+save_dark() {   # remember the current (dark) setup so 'dark' can restore it exactly
+    {
+        echo "theme=$(get xsettings /Net/ThemeName)"
+        echo "wm=$(get xfwm4 /general/theme)"
+        echo "icons=$(get xsettings /Net/IconThemeName)"
+        for k in $term_keys; do echo "term$k=$(get xfce4-terminal "$k")"; done
+        echo "claude=$(claude_theme)"
+        echo "panel=$(get_rgba xfce4-panel "$PANEL_RGBA")"
+        echo "label_bg=$(get_rgba xfce4-desktop "$LABEL_BG")"
+        echo "label_fg=$(get_rgba xfce4-desktop "$LABEL_FG")"
+        echo "label_bg_on=$(get xfce4-desktop /desktop-icons/use-custom-label-background-color)"
+        echo "label_fg_on=$(get xfce4-desktop /desktop-icons/use-custom-label-text-color)"
+        echo "colorscheme=$(color_scheme)"
+    } > "$SAVE"
+}
+
 case "${1:-}" in
+save-dark)   # used by Theme Maker before it changes a dark desktop
+    save_dark
+    ;;
+refresh-gtk4)   # used by Theme Maker after it applies a theme
+    refresh_gtk4_apps
+    ;;
 soft)
     light=$(find_theme Orchis-Purple-Light Orchis-Purple) || {
         echo "Orchis light isn't installed yet. Run:"
         echo "  cd ~/Downloads/Orchis-theme && ./install.sh -t purple -c light"
         exit 1; }
-    if [ "$(cat "$MODE_FILE" 2>/dev/null)" != soft ]; then
-        {   # remember your dark setup so 'dark' restores it exactly
-            echo "theme=$(get xsettings /Net/ThemeName)"
-            echo "wm=$(get xfwm4 /general/theme)"
-            echo "icons=$(get xsettings /Net/IconThemeName)"
-            for k in $term_keys; do echo "term$k=$(get xfce4-terminal "$k")"; done
-            echo "claude=$(claude_theme)"
-            echo "panel=$(get_rgba xfce4-panel "$PANEL_RGBA")"
-            echo "label_bg=$(get_rgba xfce4-desktop "$LABEL_BG")"
-            echo "label_fg=$(get_rgba xfce4-desktop "$LABEL_FG")"
-            echo "label_bg_on=$(get xfce4-desktop /desktop-icons/use-custom-label-background-color)"
-            echo "label_fg_on=$(get xfce4-desktop /desktop-icons/use-custom-label-text-color)"
-            echo "colorscheme=$(color_scheme)"
-        } > "$SAVE"
-    fi
+    # remember your dark setup so 'dark' restores it exactly -- but only when you're really
+    # in dark mode (not Soft, and not a Theme Maker theme, which would be saved as "dark")
+    case "$(cat "$MODE_FILE" 2>/dev/null)" in ""|dark) save_dark ;; esac
+    take_back_from_theme_maker
     write_soft_css
-    touch "$GTKCSS"
-    grep -qF "kuromi-soft.css" "$GTKCSS" || sed -i "1i $IMPORT" "$GTKCSS"
-    [ -s "$GTKCSS" ] || echo "$IMPORT" > "$GTKCSS"
-    put xsettings /Net/ThemeName string "$light"
+    # Soft colours ship as a real GTK theme (Orchis light + kuromi-soft.css), because running
+    # apps (Thunar's daemon...) only read ~/.config/gtk-3.0/gtk.css once, at start-up, but
+    # reload the *theme* live. So: no kuromi-soft import in gtk.css, switch theme instead.
+    [ -f "$GTKCSS" ] && sed -i '/kuromi-soft.css/d' "$GTKCSS"
+    write_soft_theme "$light"
+    # GTK4 / libadwaita apps: the Soft palette file must be in place BEFORE the theme and
+    # colour scheme change, because that change is when running apps re-read it
+    [ -f "$GTK4CSS" ] && sed -i '/gtk-4.0\/kuromi-dark.css/d' "$GTK4CSS"
+    if [ -f "$CONF/gtk-4.0/kuromi-soft.css" ]; then
+        touch "$GTK4CSS"
+        grep -qF "gtk-4.0/kuromi-soft.css" "$GTK4CSS" || sed -i "1i $GTK4IMPORT" "$GTK4CSS"
+        [ -s "$GTK4CSS" ] || echo "$GTK4IMPORT" > "$GTK4CSS"
+    fi
+    color_scheme prefer-light
+    put xsettings /Net/ThemeName string "$light"     # bounce, so a re-run picks up CSS edits
+    put xsettings /Net/ThemeName string Kuromi-Soft
     # window frames: recoloured copy of Orchis in ~/.themes/Kuromi-Soft, if it exists
     put xfwm4 /general/theme string "$(find_theme Kuromi-Soft || echo "$light")"
     if icon_exists Kuromi-Colloid; then         # Colloid in one Kuromi purple
@@ -227,21 +421,18 @@ soft)
     put xfce4-desktop /desktop-icons/use-custom-label-text-color bool true
     # notifications (volume bar etc.): Kuromi-Soft notify theme, used in both modes
     [ -d "$HOME/.themes/Kuromi-Soft/xfce-notify-4.0" ] && put xfce4-notifyd /theme string Kuromi-Soft
-    # GTK4 / libadwaita apps: light scheme + the Soft palette (only if its CSS file exists)
-    color_scheme prefer-light
-    if [ -f "$CONF/gtk-4.0/kuromi-soft.css" ]; then
-        touch "$GTK4CSS"
-        grep -qF "gtk-4.0/kuromi-soft.css" "$GTK4CSS" || sed -i "1i $GTK4IMPORT" "$GTK4CSS"
-        [ -s "$GTK4CSS" ] || echo "$GTK4IMPORT" > "$GTK4CSS"
-    fi
     claude_theme light-ansi   # dark-ansi highlights are unreadable on the lavender background
     ensure_prompt_block
+    "$HOME/.local/bin/theme-maker" conky soft 2>/dev/null   # Conky follows the Kuromi soft preset
     echo soft > "$MODE_FILE"
+    refresh_gtk4_apps
     echo "Kuromi Soft is on 🌸 Open a new terminal for the matching prompt."
     echo "Some apps only fully switch after you reopen them."
     ;;
 dark)
-    theme="Orchis-Purple-Dark"; wm="Orchis-Purple-Dark"; icons="Kuromi-Candy"; claude="dark-ansi"
+    theme="Orchis-Purple-Dark"; wm="Orchis-Purple-Dark"; claude="dark-ansi"
+    # dark icons: Colloid tuned for plum (build with: kuromify-colloid --dark), else Kuromi-Candy
+    if icon_exists Kuromi-Colloid-Dark; then icons="Kuromi-Colloid-Dark"; else icons="Kuromi-Candy"; fi
     panel="0.180,0.133,0.220,0.66"   # fallback: dark plum #2e2238 at 66% opacity
     label_bg=""; label_fg="1.0,1.0,1.0,1.0"; label_bg_on=false; label_fg_on=true   # fallback: xfdesktop chip, white text
     colorscheme=prefer-dark
@@ -266,9 +457,23 @@ dark)
             esac
         done < "$SAVE"
     fi
+    take_back_from_theme_maker
     [ -f "$GTKCSS" ] && sed -i '/kuromi-soft.css/d' "$GTKCSS"
     [ -f "$GTK4CSS" ] && sed -i '/gtk-4.0\/kuromi-soft.css/d' "$GTK4CSS"
+    # plum dark: plain Orchis dark (older saves) now means the Kuromi-Dark theme
+    write_dark_css
+    if write_dark_theme; then
+        [ "$theme" = Orchis-Purple-Dark ] && theme=Kuromi-Dark
+        [ "$wm" = Orchis-Purple-Dark ] && wm=Kuromi-Dark
+    fi
+    # GTK4 palette in place BEFORE the scheme/theme change (that's when open apps re-read it)
+    if [ "$theme" = Kuromi-Dark ] && [ -f "$GTK4DARK" ]; then
+        touch "$GTK4CSS"
+        grep -qF "gtk-4.0/kuromi-dark.css" "$GTK4CSS" || sed -i "1i $GTK4DARKIMPORT" "$GTK4CSS"
+        [ -s "$GTK4CSS" ] || echo "$GTK4DARKIMPORT" > "$GTK4CSS"
+    fi
     color_scheme "$colorscheme"
+    put xsettings /Net/ThemeName string Orchis-Purple-Dark   # bounce, so a re-run picks up CSS edits
     put xsettings /Net/ThemeName string "$theme"
     put xfwm4 /general/theme string "$wm"
     put xsettings /Net/IconThemeName string "$icons"
@@ -282,11 +487,15 @@ dark)
     put xfce4-desktop /desktop-icons/use-custom-label-text-color bool "$label_fg_on"
     claude_theme "$claude"
     ensure_prompt_block
+    "$HOME/.local/bin/theme-maker" conky dark 2>/dev/null   # Conky follows the Kuromi dark preset
     echo dark > "$MODE_FILE"
+    refresh_gtk4_apps
     echo "Back to dark Kuromi 🖤 Open a new terminal for the matching prompt."
     ;;
 *)
-    echo "Current mode: $(cat "$MODE_FILE" 2>/dev/null || echo dark)"
+    mode=$(cat "$MODE_FILE" 2>/dev/null || echo dark)
+    [ "$mode" = theme-maker ] && mode="Theme Maker: $(cat "$CONF/theme-maker/active" 2>/dev/null)"
+    echo "Current mode: $mode"
     echo "Usage: kuromi-mode soft | kuromi-mode dark"
     ;;
 esac
