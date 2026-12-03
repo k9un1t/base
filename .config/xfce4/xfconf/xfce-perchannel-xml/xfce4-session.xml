@@ -33,7 +33,11 @@
       <property name="Client3_Command" type="empty"/>
       <property name="Client3_Priority" type="empty"/>
       <property name="Client3_PerScreen" type="empty"/>
-      <property name="Client4_Command" type="empty"/>
+      <property name="Client4_Command" type="array">
+        <value type="string" value="env"/>
+        <value type="string" value="LD_PRELOAD=/home/k9unit/.local/lib/xfdesktop-no-accountsservice.so"/>
+        <value type="string" value="xfdesktop"/>
+      </property>
       <property name="Client4_Priority" type="empty"/>
       <property name="Client4_PerScreen" type="empty"/>
     </property>
