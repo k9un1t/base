@@ -108,3 +108,6 @@ Videos/
 Desktop/
 Downloads/
 .config/xfce4/desktop/icons.screen*.yaml
+
+# xfconf writes <channel>.xml.new while saving, then renames it
+*.xml.new
